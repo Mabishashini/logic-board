@@ -292,7 +292,9 @@ function vGoals(){let h=`<div class="row"><h1 style="font-size:28px">Goals</h1><
   if(!S.goals.length)return h+`<p class="sub" style="margin-top:10px">Pick a type to start.</p>`+typeTiles('pick-type');
   h+=S.goals.map(g=>{const p=pct(g),dl=daysLeft(g);return `<button class="k tap" data-a="g-open" data-id="${g.id}" style="display:block;width:100%;text-align:left"><div class="row"><div class="row" style="gap:12px;justify-content:flex-start"><i class="ti ti-${TYPES[g.type].ic}" style="font-size:26px;color:var(--acct)"></i><div><b style="font-weight:500;font-size:17px">${esc(g.title)}</b><div class="sub">${esc(gLine(g))}</div></div></div><span class="num" style="font-size:30px">${p>=1&&big(g)?'<i class="ti ti-trophy hot" style="font-size:30px"></i>':Math.round(p*100)+'<span style="font-size:16px">%</span>'}</span></div><div style="margin-top:14px">${bar('gb'+g.id,p)}</div>${dl!=null?`<div class="sub" style="margin-top:8px">${dl} days left</div>`:''}</button>`}).join('');
   return h}
-function typeTiles(a){return `<div class="tiles">${Object.entries(TYPES).map(([k,t])=>`<button class="tile" data-a="${a}" data-t="${k}"><i class="ti ti-${t.ic}"></i><b>${t.n}</b><small>${t.d}</small></button>`).join('')}</div>`}
+const ONE=['weight','reading'];
+const activeOf=t=>ONE.includes(t)?S.goals.find(g=>g.type===t&&!(pct(g)>=1&&big(g))):null;
+function typeTiles(a){return `<div class="tiles">${Object.entries(TYPES).map(([k,t])=>{const ex=a!=='ob-type'&&activeOf(k);return `<button class="tile" data-a="${a}" data-t="${k}"><i class="ti ti-${t.ic}"></i><b>${t.n}</b><small>${ex?'<span class="hot">Already set · tap to edit</span>':t.d}</small></button>`}).join('')}</div>`}
 function detail(id){const g=gById(id);if(!g)return;const t=today(),[ws,we]=weekR(),p=pct(g);let h=`<div class="row"><span class="lb">${TYPES[g.type].n}${g.by?' · until '+fD(g.by)+' '+g.by.slice(0,4):''}</span><span class="num" style="font-size:28px">${Math.round(p*100)}%</span></div>`;
   if(g.type==='weight'){const ks=Object.keys(g.log||{}).sort(),end=g.by||addD(t,30),n=daysBetween(g.start,end)+1,vals=[g.sv,g.target,...ks.map(k=>g.log[k])],cur=lastW(g);
     h+=C((w,hh)=>lineChart(w,hh,{key:'dw'+g.id,n,lo:Math.floor(Math.min(...vals)-1),hi:Math.ceil(Math.max(...vals)+1),fy:v=>v+' kg',plan:g.by?[[0,g.sv],[n-1,g.target]]:null,pts:[[0,g.sv],...ks.map(k=>[daysBetween(g.start,k),g.log[k]])],l0:fD(g.start),l1:fD(end),label:'Weight over time against plan'}),170);
@@ -439,7 +441,7 @@ document.addEventListener('click',e=>{if(e.target===$('#ov')){closeSheet();retur
   case'cel-new':$('#cel').hidden=true;sheet('New goal',`<p class="sub">What kind of goal?</p>${typeTiles('pick-type')}`);break;
   case'settings':settings();break;
   case'new-goal':sheet('New goal',`<p class="sub">What kind of goal?</p>${typeTiles('pick-type')}`);break;
-  case'pick-type':goalSheet(b.dataset.t);break;
+  case'pick-type':{const ex=activeOf(b.dataset.t);if(ex)goalSheet(ex.type,ex.id);else goalSheet(b.dataset.t);break}
   case'g-open':detail(id);break;
   case'g-edit':goalSheet(g.type,id);break;
   case'g-del':ask('Delete this goal?',`"${g.title}" and everything logged for it will be gone.`,'Delete',()=>{S.goals=S.goals.filter(x=>x!==g);saveMain();render();toast('Goal deleted')});break;
