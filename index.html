@@ -113,10 +113,13 @@ input{width:100%;min-height:46px;border:1.5px solid var(--edge);background:var(-
 .heat{display:grid;grid-auto-flow:column;grid-template-rows:repeat(7,14px);gap:4px;margin-top:14px;justify-content:start}.heat i{width:14px;height:14px;border-radius:3px;background:var(--soft)}.heat i.on{background:var(--acc)}.heat i.x{visibility:hidden}
 #toast{position:fixed;left:50%;top:calc(14px + env(safe-area-inset-top));transform:translate(-50%,-20px);z-index:90;background:var(--ink);color:var(--inv);border-radius:12px;padding:10px 16px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .25s,transform .25s;max-width:90vw}
 #toast.on{opacity:1;transform:translate(-50%,0)}
-.story{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;gap:12px;margin-top:16px;scrollbar-width:none}.story::-webkit-scrollbar{display:none}
-.card{flex:0 0 100%;scroll-snap-align:start;min-height:440px;border:1.5px solid var(--edge);border-radius:20px;background:var(--card);padding:26px 22px;display:flex;flex-direction:column;gap:14px}
+.story{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;gap:16px;margin-top:10px;padding:10px 4px 22px;scrollbar-width:none}.story::-webkit-scrollbar{display:none}
+.card{flex:0 0 calc(100% - 10px);scroll-snap-align:center;min-height:440px;border:1.5px solid var(--edge);border-radius:20px;background:var(--card);padding:26px 22px;display:flex;flex-direction:column;gap:14px;overflow:hidden;box-shadow:5px 5px 0 var(--ink);transform:scale(.93);opacity:.55;transition:transform .5s cubic-bezier(.2,1.3,.4,1),opacity .3s,box-shadow .4s}
+.card.on{transform:translateY(-4px);opacity:1;box-shadow:7px 9px 0 var(--ink),0 22px 34px rgba(0,0,0,.18)}
+.card.dk{box-shadow:5px 5px 0 var(--acc)}.card.dk.on{box-shadow:7px 9px 0 var(--acc),0 22px 34px rgba(0,0,0,.2)}
+.card .grow{display:flex;justify-content:space-between;align-items:baseline;gap:10px}.card .grow>span{flex:1;min-width:0;overflow-wrap:anywhere}.card .grow>b{flex:none;text-align:right;font-weight:500}
 .card.dk{background:var(--ink);color:var(--inv)}.card.dk .lb,.card.dk .sub{color:inherit;opacity:.7}
-.card .huge{font-family:var(--d);font-weight:900;font-size:clamp(60px,19vw,92px);line-height:.95}
+.card .huge{font-family:var(--d);font-weight:900;font-size:clamp(42px,14vw,76px);line-height:1;overflow-wrap:anywhere}
 .seg{display:inline-flex;border:1.5px solid var(--edge);border-radius:12px;overflow:hidden}.seg button{border:0;background:var(--card);min-height:36px;padding:0 12px;font:500 13px var(--f)}.seg button.on{background:var(--ink);color:var(--inv)}
 .tg{display:flex;align-items:center;justify-content:space-between;min-height:56px;gap:12px}.tg+.tg{border-top:1px dashed var(--soft)}
 .tg input[type=checkbox]{width:24px;min-height:24px;accent-color:var(--acc)}
@@ -251,7 +254,8 @@ function render(){
   const h=(location.hash||'#today').slice(1),t=VIEWS[h]?h:'today';
   $$('#nav a').forEach(a=>{a.classList.toggle('on',a.dataset.t===t);a.setAttribute('aria-current',a.dataset.t===t?'page':'false')});
   SP={};const v=$('#view'),fresh=t!==lastTab;v.classList.toggle('enter',fresh);if(fresh)drawn={};lastTab=t;v.innerHTML=VIEWS[t]();
-  if(fresh)v.querySelectorAll('.k').forEach((k,i)=>k.style.animationDelay=(i*45)+'ms');animate(v);mountCharts(v)}
+  if(fresh)v.querySelectorAll('.k').forEach((k,i)=>k.style.animationDelay=(i*45)+'ms');animate(v);mountCharts(v);watchStory()}
+let sto=null;function watchStory(){if(sto){sto.disconnect();sto=null}const st=$('#story');if(!st)return;const cs=st.querySelectorAll('.card');if(cs[0])requestAnimationFrame(()=>cs[0].classList.add('on'));sto=new IntersectionObserver(es=>es.forEach(e=>{e.target.classList.toggle('on',e.intersectionRatio>.6);if(e.intersectionRatio>.6)buzz(6)}),{root:st,threshold:[0,.6,1]});cs.forEach(c=>sto.observe(c))}
 
 /* ---------- TODAY ---------- */
 function todayCard(g){const t=today(),[ws,we]=weekR(),p=pct(g);
@@ -349,7 +353,7 @@ function gSum(g,a,b){switch(g.type){
   case'weight':{const c=r1(lastW(g,b)-lastW(g,addD(a,-1)));return c?(c>0?'+':'')+c+' kg':'No change'}
   case'reading':{const n=(g.bk||[]).filter(d=>d>=a&&d<=b).length;return dur(sumR(g,a,b))+(n?' · '+n+' book'+(n>1?'s':''):'')}
   case'skill':return dur(sumR(g,a,b));
-  case'habit':return sumR(g,a,b)+' days';
+  case'habit':{const n=sumR(g,a,b);return n+' day'+(n===1?'':'s')}
   case'savings':{const v=sumR(g,a,b);return(v>=0?'+':'−')+money(Math.abs(v))}
   default:return'+'+r1(sumR(g,a,b))+' '+g.unit}}
 const UI={rm:'week',ro:0,pop:''};
@@ -361,10 +365,10 @@ function vRecap(){const P=period(UI.rm,UI.ro),t=today(),end=minK(P.e,t),first=[.
   const wHit=ds.filter(d=>D[d]&&D[d].w>=S.water.target).length,moods=ds.map(d=>D[d]&&D[d].m).filter(Boolean),mAvg=moods.length?Math.round(moods.reduce((a,b)=>a+b,0)/moods.length):0,tds=ds.reduce((s,d)=>s+(D[d]?D[d].td||0:0),0),r=active/ds.length;
   const V=r>.8?['Overclocked','You showed up almost every day.']:r>.55?['Stable build','Steady and consistent.']:r>.3?['Warming up','Good signal. Keep it going.']:['Rebooting','A fresh start is loading.'];
   const name={week:'Weekly build report',month:'Monthly release notes',year:P.l+' firmware'}[UI.rm];
-  const cards=[`<div class="card dk"><span class="lb">${name}</span><div style="margin-top:auto"><div class="huge">${esc(V[0].split(' ')[0])}</div><div class="huge" style="color:var(--acc)">${esc(V[0].split(' ')[1]||'')}</div><p style="font-size:18px;margin-top:14px">${V[1]}</p></div><span class="sub">Swipe →</span></div>`,
+  const cards=[`<div class="card dk"><span class="lb">${name}</span><div style="margin-top:auto">${V[0].split(' ').map((w,i)=>`<div class="huge" style="font-size:min(76px,calc((min(100vw,540px) - 100px) / ${(w.length*.64).toFixed(2)}))${i?';color:var(--acc)':''}">${esc(w)}</div>`).join('')}<p style="font-size:18px;margin-top:14px">${V[1]}</p></div><span class="sub">Swipe →</span></div>`,
   `<div class="card"><span class="lb">Showed up</span><div class="huge">${cnt('ra'+UI.rm+UI.ro,active,'i')}</div><p>of ${ds.length} days</p><div>${bar('rb'+UI.rm+UI.ro,r)}</div><p class="sub" style="margin-top:auto">Longest run: <b class="hot">${best} day${best===1?'':'s'}</b></p></div>`];
-  if(S.goals.length)cards.push(`<div class="card"><span class="lb">Goals</span>${S.goals.map(g=>`<div style="margin-top:6px"><div class="row"><span><i class="ti ti-${TYPES[g.type].ic} hot"></i> ${esc(g.title)}</span><b style="font-weight:500;white-space:nowrap">${esc(gSum(g,P.s,end))}</b></div><div style="margin-top:6px">${bar('rg'+g.id+UI.rm+UI.ro,pct(g))}</div></div>`).join('')}</div>`);
-  cards.push(`<div class="card"><span class="lb">Water, mood and to-dos</span>${S.water.on?`<div class="row" style="margin-top:8px"><span><i class="ti ti-droplet hot"></i> Water goal hit</span><b>${wHit} days</b></div>`:''}${S.mood&&mAvg?`<div class="row"><span><i class="ti ti-${MOODS[mAvg-1]} hot"></i> Usual mood</span><b>${MOODN[mAvg-1]}</b></div>`:''}<div class="row"><span><i class="ti ti-checks hot"></i> Tasks done</span><b>${tds}</b></div>${S.mood&&moods.length>1?C((w,hh)=>lineChart(w,hh,{key:'rmd'+UI.rm+UI.ro,n:ds.length,lo:1,hi:5,fy:v=>MOODN[v-1]||'',pts:ds.map((d,i)=>[i,D[d]&&D[d].m?D[d].m:null]),l0:fD(ds[0]),l1:fD(end),label:'Mood trend'}),130):''}</div>`);
+  if(S.goals.length)cards.push(`<div class="card"><span class="lb">Goals</span>${S.goals.map(g=>`<div style="margin-top:6px"><div class="grow"><span><i class="ti ti-${TYPES[g.type].ic} hot"></i> ${esc(g.title)}</span><b>${esc(gSum(g,P.s,end))}</b></div><div style="margin-top:6px">${bar('rg'+g.id+UI.rm+UI.ro,pct(g))}</div></div>`).join('')}</div>`);
+  cards.push(`<div class="card"><span class="lb">Water, mood and to-dos</span>${S.water.on?`<div class="grow" style="margin-top:8px"><span><i class="ti ti-droplet hot"></i> Water goal hit</span><b>${wHit} days</b></div>`:''}${S.mood&&mAvg?`<div class="grow"><span><i class="ti ti-${MOODS[mAvg-1]} hot"></i> Usual mood</span><b>${MOODN[mAvg-1]}</b></div>`:''}<div class="grow"><span><i class="ti ti-checks hot"></i> Tasks done</span><b>${tds}</b></div>${S.mood&&moods.length>1?C((w,hh)=>lineChart(w,hh,{key:'rmd'+UI.rm+UI.ro,n:ds.length,lo:1,hi:5,fy:v=>MOODN[v-1]||'',pts:ds.map((d,i)=>[i,D[d]&&D[d].m?D[d].m:null]),l0:fD(ds[0]),l1:fD(end),label:'Mood trend'}),130):''}</div>`);
   return h+`<div class="story" id="story">${cards.join('')}</div><div class="row" style="margin-top:12px"><button class="o sm" data-a="story" data-v="-1" aria-label="Previous card"><i class="ti ti-arrow-left"></i></button><button class="o sm" data-a="copy"><i class="ti ti-copy"></i>Copy</button><button class="o sm" data-a="story" data-v="1" aria-label="Next card"><i class="ti ti-arrow-right"></i></button></div>`}
 function recapText(){const P=period(UI.rm,UI.ro),end=minK(P.e,today());return['Logic Board · '+P.l,...S.goals.map(g=>g.title+': '+gSum(g,P.s,end))].join('\n')}
 
