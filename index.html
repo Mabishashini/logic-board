@@ -443,6 +443,9 @@ function gSum(g,a,b){switch(g.type){
   case'savings':{const v=sumR(g,a,b);return(v>=0?'+':'−')+money(Math.abs(v))}
   default:return'+'+r1(sumR(g,a,b))+' '+g.unit}}
 const UI={rm:'week',ro:0,pop:'',edit:false,lineEdit:false};
+function dayScore(d){const x=D[d]||{},sig=[];S.goals.forEach(g=>{if(g.start>d)return;if(g.type==='reading'||g.type==='steps')sig.push(lv(g,d)>=g.perDay);else if(g.type==='habit'){const wk=monday(d);if(range(wk,d).filter(k=>lv(g,k)).length<=g.perWeek||lv(g,d))sig.push(lv(g,d)>0)}else if(g.type==='skill')sig.push(lv(g,d)>0)});
+  if(vis('water'))sig.push((x.w||0)>=S.water.target);if(vis('mood'))sig.push(!!x.m);if(vis('line'))sig.push(S.mem.some(m=>m.d===d));if(vis('todo')&&S.todos.length)sig.push((x.td||0)>0);return sig.length?sig.filter(Boolean).length/sig.length:0}
+const VW_FRESH=[['Just booted','First light','Day one','Powering up','Fresh install'],['Come back in a few days for a real readout.','Too early to judge. Keep tapping.','Every board starts with a single spark.']];
 const VW=[[['Overclocked','Full throttle','Peak voltage','Turbo boost','Hyperdrive','Max bandwidth','Supercharged'],['You showed up almost every day.','Barely a missed beat.','The board ran hot, in the best way.','Consistency level: legendary.','Every circuit lit up.']],
 [['Stable build','Steady signal','Locked in','Clean compile','In the groove','Smooth sailing','Running clean'],['Steady and consistent.','Solid rhythm. Keep this config.','More days on than off.','A dependable build. Ship it.','Quietly getting it done.']],
 [['Warming up','Booting up','Gaining speed','Spinning up','Charging','Finding rhythm','Loading'],['Good signal. Keep it going.','The momentum is building.','A few more taps and you\'re flying.','The engine is turning over.','Half the battle is showing up.']],
@@ -452,9 +455,9 @@ function vRecap(){const P=period(UI.rm,UI.ro),t=today(),end=minK(P.e,t),first=[.
   const act=d=>S.goals.some(g=>(g.log||{})[d])||S.mem.some(m=>m.d===d)||(D[d]&&(D[d].w||D[d].m||D[d].td));
   const active=ds.filter(act).length;if(!active)return h+`<div class="k empty"><i class="ti ti-player-play"></i><p>Nothing logged ${P.s>t?'yet':'in this '+UI.rm}. Your recap builds as you tap.</p></div>`;
   let best=0,run=0;ds.forEach(d=>{run=act(d)?run+1:0;best=Math.max(best,run)});
-  const wHit=ds.filter(d=>D[d]&&D[d].w>=S.water.target).length,moods=ds.map(d=>D[d]&&D[d].m).filter(Boolean),mAvg=moods.length?Math.round(moods.reduce((a,b)=>a+b,0)/moods.length):0,tds=ds.reduce((s,d)=>s+(D[d]?D[d].td||0:0),0),r=active/ds.length;
-  const seed=[...(P.s+UI.rm)].reduce((h,c)=>(h*31+c.charCodeAt(0))>>>0,7),pick=(a,o=0)=>a[(seed+o)%a.length],tier=r>.8?0:r>.55?1:r>.3?2:3;
-  const V=[pick(VW[tier][0]),pick(VW[tier][1],3)],LB1=pick(['Showed up','Uptime','Days online','Signal strength','Check-ins'],1),LB2=pick(['Longest run','Best streak','Longest uptime','Top streak'],2);
+  const wHit=ds.filter(d=>D[d]&&D[d].w>=S.water.target).length,moods=ds.map(d=>D[d]&&D[d].m).filter(Boolean),mAvg=moods.length?Math.round(moods.reduce((a,b)=>a+b,0)/moods.length):0,tds=ds.reduce((s,d)=>s+(D[d]?D[d].td||0:0),0),r=ds.reduce((a,d)=>a+dayScore(d),0)/ds.length;
+  const seed=[...(P.s+UI.rm)].reduce((h,c)=>(h*31+c.charCodeAt(0))>>>0,7),pick=(a,o=0)=>a[(seed+o)%a.length],tier=ds.length<3?4:r>.75?0:r>.5?1:r>.25?2:3;
+  const VV=tier===4?VW_FRESH:VW[tier],V=[pick(VV[0]),pick(VV[1],3)],LB1=pick(['Showed up','Uptime','Days online','Signal strength','Check-ins'],1),LB2=pick(['Longest run','Best streak','Longest uptime','Top streak'],2);
   const name={week:'Weekly build report',month:'Monthly release notes',year:P.l+' firmware'}[UI.rm];
   const cards=[`<div class="card dk"><span class="lb">${name}</span><div style="margin-top:auto">${V[0].split(' ').map((w,i)=>`<div class="huge" style="font-size:min(76px,calc((min(100vw,540px) - 100px) / ${(w.length*.64).toFixed(2)}))${i?';color:var(--acc)':''}">${esc(w)}</div>`).join('')}<p style="font-size:18px;margin-top:14px">${V[1]}</p></div><span class="sub">Swipe →</span></div>`,
   `<div class="card"><span class="lb">${LB1}</span><div class="huge">${cnt('ra'+UI.rm+UI.ro,active,'i')}</div><p>of ${ds.length} days</p><div>${bar('rb'+UI.rm+UI.ro,r)}</div><p class="sub" style="margin-top:auto">${LB2}: <b class="hot">${best} day${best===1?'':'s'}</b></p></div>`];
