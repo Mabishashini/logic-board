@@ -57,6 +57,14 @@ nav a i{font-size:24px;transition:transform .2s}nav a.on{color:var(--ink)}nav a.
 .cf{position:fixed;z-index:80;width:8px;height:8px;pointer-events:none;animation:conf 1s cubic-bezier(.1,.7,.3,1) forwards}
 @keyframes conf{to{transform:translate(var(--x),var(--y)) rotate(var(--r));opacity:0}}
 .bnc{animation:pop .4s}
+.rn{position:fixed;top:-16px;z-index:95;pointer-events:none;animation:fall var(--d) cubic-bezier(.3,.1,.6,1) var(--dl) forwards}
+@keyframes fall{0%{transform:translate(0,0) rotate(0)}100%{transform:translate(var(--x),110vh) rotate(var(--r))}}
+#cel{position:fixed;inset:0;z-index:94;display:grid;place-items:center;background:rgba(0,0,0,.5);padding:24px;animation:fade .25s}#cel[hidden]{display:none}
+#cel .cc{background:var(--bg);border:1.5px solid var(--edge);border-radius:24px;padding:30px 24px 22px;max-width:360px;width:100%;text-align:center;animation:zoom .5s cubic-bezier(.2,1.4,.4,1)}
+@keyframes zoom{from{transform:scale(.6);opacity:0}}
+#cel .tr{font-size:64px;color:var(--acc);display:inline-block;animation:wig 1s .4s ease-in-out}
+@keyframes wig{0%,100%{transform:rotate(0)}20%{transform:rotate(-14deg) scale(1.1)}40%{transform:rotate(12deg) scale(1.15)}60%{transform:rotate(-8deg)}80%{transform:rotate(5deg)}}
+#cel h2{font:900 34px/1.05 var(--d);margin:10px 0 6px}
 </style>
 <div id="app" hidden>
 <header class="top"><div><span class="brand">LOGIC BOARD</span><button class="ib" data-a="settings" aria-label="Settings"><i class="ti ti-settings"></i></button></div></header>
@@ -116,6 +124,7 @@ input{width:100%;min-height:46px;border:1.5px solid var(--edge);background:var(-
 </style>
 <div id="ov" hidden></div>
 <div id="toast" role="status" aria-live="polite"></div>
+<div id="cel" hidden role="dialog" aria-modal="true" aria-label="Goal complete"></div>
 <script>
 {
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
@@ -203,6 +212,10 @@ function buzz(ms=12){try{navigator.vibrate&&navigator.vibrate(ms)}catch(e){}}
 function floatAt(R,txt){if(!R||RM.matches)return;const f=document.createElement('div');f.className='flt';f.textContent=txt;f.style.left=(R.left+R.width/2)+'px';f.style.top=(R.top-6)+'px';document.body.appendChild(f);setTimeout(()=>f.remove(),950)}
 function burstAt(R,n=22){buzz(30);if(!R||RM.matches)return;const cx=R.left+R.width/2,cy=R.top+R.height/2;for(let i=0;i<n;i++){const p=document.createElement('i');p.className='cf';const a=Math.random()*Math.PI*2,d=50+Math.random()*90;p.style.left=cx+'px';p.style.top=cy+'px';p.style.setProperty('--x',(Math.cos(a)*d).toFixed(0)+'px');p.style.setProperty('--y',(Math.sin(a)*d-40).toFixed(0)+'px');p.style.setProperty('--r',(Math.random()*540).toFixed(0)+'deg');p.style.background=i%3?'var(--acc)':'var(--ink)';if(i%2)p.style.borderRadius='50%';document.body.appendChild(p);setTimeout(()=>p.remove(),1050)}}
 function toast(m,ms=2400){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(t._t);t._t=setTimeout(()=>t.classList.remove('on'),ms)}
+function rain(n=120){if(RM.matches)return;const cols=['var(--acc)','var(--ink)','var(--acc)','var(--soft)'];for(let i=0;i<n;i++){const p=document.createElement('i');p.className='rn';const sz=6+Math.random()*7;p.style.cssText=`left:${Math.random()*100}vw;width:${sz}px;height:${sz*(Math.random()>.5?1:.45)}px;background:${cols[i%4]};border-radius:${i%3?'2px':'50%'}`;p.style.setProperty('--x',(Math.random()*160-80).toFixed(0)+'px');p.style.setProperty('--r',(360+Math.random()*720).toFixed(0)+'deg');p.style.setProperty('--d',(2.2+Math.random()*1.6).toFixed(2)+'s');p.style.setProperty('--dl',(Math.random()*.7).toFixed(2)+'s');document.body.appendChild(p);setTimeout(()=>p.remove(),4600)}}
+function winLine(g){const days=Math.max(1,daysBetween(g.start,today()));const d=days+' day'+(days>1?'s':'');switch(g.type){case'weight':return g.sv+' → '+lastW(g)+' kg in '+d;case'reading':return g.books+' books in '+d;case'savings':return money(g.target)+' saved in '+d;default:return g.target+' '+g.unit+' in '+d}}
+function celebrate(g){g.done=today();saveMain();try{navigator.vibrate&&navigator.vibrate([40,60,40,60,120])}catch(e){}rain();setTimeout(()=>rain(60),900);const c=$('#cel');c.innerHTML=`<div class="cc"><i class="ti ti-trophy tr"></i><h2>Goal<br>complete!</h2><p style="font-size:18px;font-weight:500">${esc(g.title)}</p><p class="sub" style="margin-top:6px">${esc(winLine(g))}</p><div class="acts" style="margin-top:24px"><button class="o" data-a="cel-close">Nice!</button><button class="b" data-a="cel-new">Next goal</button></div></div>`;c.hidden=false}
+const big=g=>g.type==='weight'||g.type==='savings'||g.type==='custom'||(g.type==='reading'&&g.books);
 const mid=()=>({left:innerWidth/2-20,top:innerHeight/3,width:40,height:40});
 
 /* ---------- charts ---------- */
@@ -273,7 +286,7 @@ function gLine(g){const[ws,we]=weekR();switch(g.type){
   default:return r1(sumR(g,'0','9'))+' of '+g.target+' '+g.unit}}
 function vGoals(){let h=`<div class="row"><h1 style="font-size:28px">Goals</h1><button class="b sm" data-a="new-goal"><i class="ti ti-plus"></i>New</button></div>`;
   if(!S.goals.length)return h+`<p class="sub" style="margin-top:10px">Pick a type to start.</p>`+typeTiles('pick-type');
-  h+=S.goals.map(g=>{const p=pct(g),dl=daysLeft(g);return `<button class="k tap" data-a="g-open" data-id="${g.id}" style="display:block;width:100%;text-align:left"><div class="row"><div class="row" style="gap:12px;justify-content:flex-start"><i class="ti ti-${TYPES[g.type].ic}" style="font-size:26px;color:var(--acct)"></i><div><b style="font-weight:500;font-size:17px">${esc(g.title)}</b><div class="sub">${esc(gLine(g))}</div></div></div><span class="num" style="font-size:30px">${Math.round(p*100)}<span style="font-size:16px">%</span></span></div><div style="margin-top:14px">${bar('gb'+g.id,p)}</div>${dl!=null?`<div class="sub" style="margin-top:8px">${dl} days left</div>`:''}</button>`}).join('');
+  h+=S.goals.map(g=>{const p=pct(g),dl=daysLeft(g);return `<button class="k tap" data-a="g-open" data-id="${g.id}" style="display:block;width:100%;text-align:left"><div class="row"><div class="row" style="gap:12px;justify-content:flex-start"><i class="ti ti-${TYPES[g.type].ic}" style="font-size:26px;color:var(--acct)"></i><div><b style="font-weight:500;font-size:17px">${esc(g.title)}</b><div class="sub">${esc(gLine(g))}</div></div></div><span class="num" style="font-size:30px">${p>=1&&big(g)?'<i class="ti ti-trophy hot" style="font-size:30px"></i>':Math.round(p*100)+'<span style="font-size:16px">%</span>'}</span></div><div style="margin-top:14px">${bar('gb'+g.id,p)}</div>${dl!=null?`<div class="sub" style="margin-top:8px">${dl} days left</div>`:''}</button>`}).join('');
   return h}
 function typeTiles(a){return `<div class="tiles">${Object.entries(TYPES).map(([k,t])=>`<button class="tile" data-a="${a}" data-t="${k}"><i class="ti ti-${t.ic}"></i><b>${t.n}</b><small>${t.d}</small></button>`).join('')}</div>`}
 function detail(id){const g=gById(id);if(!g)return;const t=today(),[ws,we]=weekR(),p=pct(g);let h=`<div class="row"><span class="lb">${TYPES[g.type].n}${g.by?' · until '+fD(g.by)+' '+g.by.slice(0,4):''}</span><span class="num" style="font-size:28px">${Math.round(p*100)}%</span></div>`;
@@ -322,12 +335,12 @@ function goalSheet(type,id){const g=id?gById(id):null;sheet(g?'Edit goal':TYPES[
 
 /* ---------- log sheets ---------- */
 function logSheet(g){const t=today();
-  if(g.type==='weight'){const v0=(g.log||{})[t]??lastW(g);sheet('Today\'s weight',`<div class="stepper"><button class="o" type="button" data-s="-0.1" aria-label="Minus 0.1">−</button><input type="number" inputmode="decimal" step="0.1" id="wV" value="${v0}" aria-label="Weight in kg"><button class="o" type="button" data-s="0.1" aria-label="Plus 0.1">+</button></div><p class="sub" style="text-align:center;margin-top:8px">kg</p><div class="acts"><button class="b" id="wS">Save</button></div>`,sh=>{const i=sh.querySelector('#wV');sh.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{i.value=r1((parseFloat(i.value)||0)+ +b.dataset.s).toFixed(1);buzz(6)});sh.querySelector('#wS').onclick=()=>{const v=parseFloat(i.value);if(!(v>20&&v<400)){toast('Enter a weight in kg');return}const before=pct(g);g.log[t]=r1(v);saveMain();closeSheet();render();const after=pct(g);if(after>=1&&before<1){toast('Target weight reached!');burstAt(mid(),44)}else if(Math.floor(after*4)>Math.floor(before*4)){toast(Math.floor(after*4)*25+'% of the way there');burstAt(mid())}else toast('Logged '+r1(v)+' kg')}})}
+  if(g.type==='weight'){const v0=(g.log||{})[t]??lastW(g);sheet('Today\'s weight',`<div class="stepper"><button class="o" type="button" data-s="-0.1" aria-label="Minus 0.1">−</button><input type="number" inputmode="decimal" step="0.1" id="wV" value="${v0}" aria-label="Weight in kg"><button class="o" type="button" data-s="0.1" aria-label="Plus 0.1">+</button></div><p class="sub" style="text-align:center;margin-top:8px">kg</p><div class="acts"><button class="b" id="wS">Save</button></div>`,sh=>{const i=sh.querySelector('#wV');sh.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{i.value=r1((parseFloat(i.value)||0)+ +b.dataset.s).toFixed(1);buzz(6)});sh.querySelector('#wS').onclick=()=>{const v=parseFloat(i.value);if(!(v>20&&v<400)){toast('Enter a weight in kg');return}const before=pct(g);g.log[t]=r1(v);saveMain();closeSheet();render();const after=pct(g);if(after>=1&&before<1){celebrate(g)}else if(Math.floor(after*4)>Math.floor(before*4)){toast(Math.floor(after*4)*25+'% of the way there');burstAt(mid())}else toast('Logged '+r1(v)+' kg')}})}
   else{const sav=g.type==='savings';sheet(sav?'Add money':'Log progress',`${sav?`<span class="seg" id="dir" data-v="1" style="margin-top:6px"><button type="button" class="on" data-v="1">Add</button><button type="button" data-v="-1">Take out</button></span>`:''}<div class="stepper"><input type="number" inputmode="decimal" id="aV" placeholder="0" aria-label="Amount"></div><div class="chips" style="margin-top:14px;justify-content:center">${(sav?[500,1000,5000,10000]:[1,5,10]).map(x=>`<button type="button" class="chip" data-q="${x}">+${sav?money(x):x}</button>`).join('')}</div><div class="err" id="aE" style="text-align:center"></div><div class="acts"><button class="b" id="aS">Save</button></div>`,sh=>{const i=sh.querySelector('#aV');sh.querySelectorAll('[data-q]').forEach(b=>b.onclick=()=>{i.value=(parseFloat(i.value)||0)+ +b.dataset.q;buzz(6)});const dir=sh.querySelector('#dir');if(dir)dir.querySelectorAll('button').forEach(b=>b.onclick=()=>{dir.dataset.v=b.dataset.v;dir.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b))});
     sh.querySelector('#aS').onclick=()=>{let v=parseFloat(i.value);if(!v){sh.querySelector('#aE').textContent='Enter an amount.';return}if(dir)v*=+dir.dataset.v;closeSheet();addLog(g,v,mid())}})}}
 function addLog(g,v,R){const t=today(),before=pct(g),bd=doneToday(g);g.log[t]=r1((g.log[t]||0)+v);if(!g.log[t])delete g.log[t];saveMain();render();const after=pct(g);
   floatAt(R,(v>0?'+':'')+(g.type==='savings'?money(v):g.type==='reading'||g.type==='skill'?v+'m':v));buzz();
-  if(after>=1&&before<1){burstAt(R,40);toast(g.type==='skill'||(g.type==='reading'&&!g.books)?'Weekly goal hit!':'Goal complete!')}
+  if(after>=1&&before<1){if(big(g))celebrate(g);else{burstAt(R,40);toast('Weekly goal hit!')}}
   else if(g.type==='reading'&&!bd&&doneToday(g)){burstAt(R);toast('Daily reading done')}}
 
 /* ---------- RECAP ---------- */
@@ -394,6 +407,8 @@ document.addEventListener('click',e=>{if(e.target===$('#ov')){closeSheet();retur
   const b=e.target.closest('[data-a]');if(!b||b.disabled)return;const a=b.dataset.a,id=b.dataset.id,t=today(),R=b.getBoundingClientRect(),g=id&&gById(id);
   switch(a){
   case'close':closeSheet();break;
+  case'cel-close':$('#cel').hidden=true;break;
+  case'cel-new':$('#cel').hidden=true;sheet('New goal',`<p class="sub">What kind of goal?</p>${typeTiles('pick-type')}`);break;
   case'settings':settings();break;
   case'new-goal':sheet('New goal',`<p class="sub">What kind of goal?</p>${typeTiles('pick-type')}`);break;
   case'pick-type':goalSheet(b.dataset.t);break;
@@ -402,7 +417,7 @@ document.addEventListener('click',e=>{if(e.target===$('#ov')){closeSheet();retur
   case'g-del':ask('Delete this goal?',`"${g.title}" and everything logged for it will be gone.`,'Delete',()=>{S.goals=S.goals.filter(x=>x!==g);saveMain();render();toast('Goal deleted')});break;
   case'g-log':logSheet(g);break;
   case'g-add':{const open=!$('#ov').hidden;addLog(g,+b.dataset.v,R);if(open)detail(id);break}
-  case'g-book':{g.bk=g.bk||[];g.bk.push(t);saveMain();render();if(!$('#ov').hidden)detail(id);burstAt(R,30);toast(g.bk.length>=g.books?'All '+g.books+' books read!':'Book '+g.bk.length+' of '+g.books+' done');break}
+  case'g-book':{g.bk=g.bk||[];g.bk.push(t);saveMain();render();if(!$('#ov').hidden)detail(id);if(g.bk.length===g.books){closeSheet();celebrate(g)}else{burstAt(R,30);toast('Book '+g.bk.length+' of '+g.books+' done')}break}
   case'g-habit':{const wr=weekR(),before=sumR(g,...wr);if(lv(g,t)){delete g.log[t];UI.pop=''}else{g.log[t]=1;UI.pop=g.id;buzz()}saveMain();render();UI.pop='';if(!$('#ov').hidden)detail(id);const after=sumR(g,...wr);if(after>before){if(after===g.perWeek){burstAt(R,36);toast('Weekly goal hit!')}else floatAt(R,after+'/'+g.perWeek)}break}
   case'water':{const d=day(t),was=d.w,step=S.water.glass;d.w=Math.max(0,d.w+(+b.dataset.v)*step);saveDay(t);render();if(+b.dataset.v>0){floatAt(R,'+'+step+' ml');buzz();if(was<S.water.target&&d.w>=S.water.target){burstAt(R,30);toast('Water goal hit')}}break}
   case'mood':{const d=day(t);d.m=+b.dataset.v;saveDay(t);render();buzz();const el=$(`[data-a=mood][data-v="${d.m}"]`);if(el)el.classList.add('bnc');break}
